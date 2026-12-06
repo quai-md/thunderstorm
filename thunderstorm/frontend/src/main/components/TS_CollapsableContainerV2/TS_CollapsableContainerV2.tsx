@@ -24,6 +24,8 @@ type Props = {
 	forceUpdate?: boolean; //Force component to update when parent component updates. essential if inner components receive props
 	animated?: boolean;
 	innerRef?: React.RefObject<HTMLDivElement>;
+	onMouseEnter?: (e: React.MouseEvent<HTMLDivElement>) => void;
+	onMouseLeave?: (e: React.MouseEvent<HTMLDivElement>) => void;
 }
 
 type State = {
@@ -79,6 +81,8 @@ export class TS_CollapsableContainerV2
 			className={className}
 			style={this.state.style}
 			innerRef={this.props.innerRef}
+			onMouseEnter={this.props.onMouseEnter}
+			onMouseLeave={this.props.onMouseLeave}
 		>
 			{this.render_Header()}
 			{this.render_Content()}
