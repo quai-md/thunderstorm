@@ -14,7 +14,27 @@ import {LogParam} from './types.js';
  * @returns Formatted string representation
  */
 export function _logger_logObject(instance: object): string {
-	return JSON.stringify(instance, null, 2);
+	return _logger_stringify(instance);
+}
+
+function _logger_stringify(value: unknown): string {
+	const seen = new WeakSet<object>();
+	try {
+		return JSON.stringify(value, (_key, item) => {
+			if (typeof item === 'bigint')
+				return `BigInt(${item.toString()})`;
+
+			if (typeof item === 'object' && item !== null) {
+				if (seen.has(item))
+					return '[Circular]';
+
+				seen.add(item);
+			}
+			return item;
+		}, 2);
+	} catch {
+		return String(value);
+	}
 }
 
 /**
@@ -58,7 +78,7 @@ export function _logger_convertLogParamsToStrings(params: LogParam[]): string[] 
 		if (toLog.stack)
 			return _logger_logException(toLog as Error);
 
-		return JSON.stringify(toLog as object, null, 2);
+		return _logger_stringify(toLog);
 	});
 }
 

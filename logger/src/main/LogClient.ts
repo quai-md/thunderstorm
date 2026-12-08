@@ -10,6 +10,25 @@ import {
 	LogPrefixComposer
 } from './types.js';
 
+export const ConsoleMethods = ['log', 'debug', 'info', 'warn', 'error', 'trace'] as const;
+
+export type ConsoleMethod = typeof ConsoleMethods[number];
+
+export type ConsoleWriter = {
+	[Method in ConsoleMethod]: (...args: unknown[]) => void;
+};
+
+export function bindConsoleWriter(): ConsoleWriter {
+	return {
+		log: console.log.bind(console),
+		debug: console.debug.bind(console),
+		info: console.info.bind(console),
+		warn: console.warn.bind(console),
+		error: console.error.bind(console),
+		trace: console.trace.bind(console),
+	};
+}
+
 /**
  * Filter function type for controlling which log messages are output.
  * 
@@ -45,6 +64,8 @@ export abstract class LogClient {
 	private prefixComposer: LogPrefixComposer = DefaultLogPrefixComposer;
 	/** Optional filter function to suppress certain log messages */
 	private filter: LogFilter = () => true;
+	/** Console methods this client writes through. BeLogged replaces this with the pre-swap methods while capture is on. */
+	private consoleWriter: ConsoleWriter = bindConsoleWriter();
 
 	/**
 	 * Abstract method that concrete implementations must override.
@@ -58,6 +79,31 @@ export abstract class LogClient {
 	 * @param toLog - Array of values to log
 	 */
 	protected abstract logMessage(level: LogLevel, bold: boolean, prefix: string, toLog: LogParam[]): void;
+
+	/**
+	 * True when this client prints to the console.
+	 *
+	 * BeLogged skips these clients for lines that already came from the swapped console,
+	 * so a raw console call is not printed a second time.
+	 */
+	public writesToConsole(): boolean {
+		return false;
+	}
+
+	/**
+	 * Sets the console methods this client uses when it prints.
+	 *
+	 * BeLogged passes the methods it saved before swapping `console`, so a print
+	 * from this client does not re-enter the swap.
+	 */
+	public setConsoleWriter(writer: ConsoleWriter) {
+		this.consoleWriter = writer;
+		return this;
+	}
+
+	protected writeToConsole(method: ConsoleMethod, ...args: unknown[]): void {
+		this.consoleWriter[method](...args);
+	}
 
 	/**
 	 * Sets a custom prefix composer for this log client.
