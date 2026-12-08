@@ -36,6 +36,12 @@ class EchoClient extends LogClient {
 	}
 }
 
+class ThrowingClient extends LogClient {
+	protected logMessage(_level: LogLevel, _bold: boolean, _prefix: string, _toLog: LogParam[]): void {
+		throw new Error('boom');
+	}
+}
+
 type Input_AddClient = { clientCount: number };
 type Result_AddClient = { added: boolean };
 
@@ -254,8 +260,10 @@ describe('BeLogged - captureConsole', () => {
 		expect(content).to.include('warn-line');
 		expect(content).to.include('-W-');
 		expect(content).to.include('error-line');
-		expect(content).to.include('trace-line');
 		expect(content).to.include('-E-');
+		const traceLine = content.split('\n').find(line => line.includes('trace-line'));
+		expect(traceLine).to.include('-D-');
+		expect(traceLine).to.not.include('-E-');
 	});
 
 	it('should print a raw console line once and skip display clients', () => {
@@ -295,6 +303,31 @@ describe('BeLogged - captureConsole', () => {
 		new Logger('TestLogger').logInfo('logger-line');
 
 		expect(display.lines.some(line => line.includes('logger-line'))).to.equal(true);
+	});
+
+	it('should keep a shared object that is not a cycle', () => {
+		const buffer = createTestBuffer('capture').disableColors();
+		BeLogged.addClient(buffer);
+		BeLogged.captureConsole();
+
+		const shared = {n: 1};
+		console.log('shared-marker', {a: shared, b: shared});
+
+		const content = getBufferContent(buffer);
+		expect(content).to.include('shared-marker');
+		expect(content).to.not.include('[Circular]');
+		expect(content.match(/"n": 1/g)?.length).to.equal(2);
+	});
+
+	it('should keep recording after one client throws', () => {
+		const throwing = new ThrowingClient();
+		const buffer = createTestBuffer('capture').disableColors();
+		BeLogged.addClient(throwing);
+		BeLogged.addClient(buffer);
+		BeLogged.captureConsole();
+
+		expect(() => console.log('after-throw')).not.to.throw();
+		expect(getBufferContent(buffer)).to.include('after-throw');
 	});
 
 	it('should record a circular object without throwing', () => {

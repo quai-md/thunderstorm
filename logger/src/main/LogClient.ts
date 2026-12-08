@@ -156,8 +156,9 @@ export abstract class LogClient {
 	 * @param level - Log level
 	 * @param bold - Whether to apply bold formatting
 	 * @param toLog - Array of values to log
+	 * @param fromConsole - True when the line entered through the swapped console
 	 */
-	public log(tag: string, level: LogLevel, bold: boolean, toLog: LogParam[]): void {
+	public log(tag: string, level: LogLevel, bold: boolean, toLog: LogParam[], fromConsole = false): void {
 		if (!this.filter(level, tag))
 			return;
 

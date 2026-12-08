@@ -76,14 +76,18 @@ describe('LogClient_ConsoleProxy - Error Interception', () => {
 		BeLogged.captureConsole();
 
 		console.log('test log');
+		console.trace('test trace');
+		new Logger('console').logInfo('logger tagged console');
 		console.error('test error');
 
 		// Give it time to process
 		await new Promise(resolve => setTimeout(resolve, 600));
 
 		expect(proxy.sentLogs.length).to.be.greaterThan(0);
-		expect(proxy.sentLogs.some(log => log.logContent.includes('test error'))).to.be.true;
+		expect(proxy.sentLogs.some(log => log.logContent.includes('test error') && log.reporter === 'unhandled error')).to.be.true;
 		expect(proxy.sentLogs.some(log => log.logContent.includes('test log'))).to.be.false;
+		expect(proxy.sentLogs.some(log => log.logContent.includes('test trace'))).to.be.false;
+		expect(proxy.sentLogs.some(log => log.logContent.includes('logger tagged console'))).to.be.true;
 	});
 });
 

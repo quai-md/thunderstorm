@@ -5,7 +5,8 @@
  */
 
 import {_logger_getPrefix, LogClient} from './LogClient.js';
-import {CapturedConsoleTag, LogLevel, LogParam} from './types.js';
+import {LogLevel, LogParam} from './types.js';
+import {_logger_logObject} from './utils.js';
 
 /**
  * Structure for log entries sent to remote endpoints.
@@ -86,9 +87,14 @@ export abstract class LogClient_ConsoleProxy
 		}
 	}
 
-	public override log(tag: string, level: LogLevel, bold: boolean, toLog: LogParam[]): void {
-		if (tag === CapturedConsoleTag && level !== LogLevel.Error)
+	public override log(tag: string, level: LogLevel, bold: boolean, toLog: LogParam[], fromConsole = false): void {
+		if (fromConsole && level !== LogLevel.Error)
 			return;
+
+		if (fromConsole) {
+			this.logMessage(level, false, `${new Date().toISOString()} ${_logger_getPrefix(level)} unhandled error`, toLog);
+			return;
+		}
 
 		super.log(tag, level, bold, toLog);
 	}
@@ -115,7 +121,7 @@ export abstract class LogClient_ConsoleProxy
 
 				let logContent = '';
 				if (typeof param === 'object')
-					logContent = JSON.stringify(param as object);
+					logContent = _logger_logObject(param as object);
 				else
 					logContent = param.toString();
 

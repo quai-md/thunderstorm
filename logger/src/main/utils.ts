@@ -13,22 +13,25 @@ import {LogParam} from './types.js';
  * @param instance - Object to stringify
  * @returns Formatted string representation
  */
-export function _logger_logObject(instance: object): string {
+export function _logger_logObject(instance: unknown): string {
 	return _logger_stringify(instance);
 }
 
 function _logger_stringify(value: unknown): string {
-	const seen = new WeakSet<object>();
+	const ancestors: object[] = [];
 	try {
-		return JSON.stringify(value, (_key, item) => {
+		return JSON.stringify(value, function (this: object, _key, item) {
 			if (typeof item === 'bigint')
 				return `BigInt(${item.toString()})`;
 
 			if (typeof item === 'object' && item !== null) {
-				if (seen.has(item))
+				while (ancestors.length > 0 && ancestors[ancestors.length - 1] !== this)
+					ancestors.pop();
+
+				if (ancestors.includes(item))
 					return '[Circular]';
 
-				seen.add(item);
+				ancestors.push(item);
 			}
 			return item;
 		}, 2);

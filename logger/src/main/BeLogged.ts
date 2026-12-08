@@ -28,6 +28,8 @@ class BeLogged_Class {
 	private nativeConsole?: ConsoleWriter;
 	/** Nesting count of logImpl. The console swap passes through to the saved methods while this is above zero. */
 	private dispatchDepth = 0;
+	/** Node prints console.trace through console.error. Capture stays held until that print returns. */
+	private traceDepth = 0;
 
 	/**
 	 * Registers a log client to receive all log messages.
@@ -104,7 +106,11 @@ class BeLogged_Class {
 				if (fromConsole && client.writesToConsole())
 					continue;
 
-				client.log(tag, level, bold, [...toLog]);
+				try {
+					client.log(tag, level, bold, [...toLog], fromConsole);
+				} catch (error) {
+					console.error('BeLogged client failed to record a log', error);
+				}
 			}
 		} finally {
 			this.dispatchDepth--;
@@ -172,14 +178,23 @@ class BeLogged_Class {
 			info: LogLevel.Info,
 			warn: LogLevel.Warning,
 			error: LogLevel.Error,
-			trace: LogLevel.Error,
+			trace: LogLevel.Debug,
 		};
 
 		for (const method of ConsoleMethods) {
 			const level = levelByMethod[method];
 			(console as ConsoleWriter)[method] = (...args: unknown[]) => {
-				native[method](...args);
-				if (this.dispatchDepth > 0)
+				const holdTrace = method === 'trace';
+				if (holdTrace)
+					this.traceDepth++;
+				try {
+					native[method](...args);
+				} finally {
+					if (holdTrace)
+						this.traceDepth--;
+				}
+
+				if (this.dispatchDepth > 0 || this.traceDepth > 0)
 					return;
 
 				try {

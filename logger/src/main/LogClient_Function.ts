@@ -9,7 +9,7 @@ import {
 	LogParam
 } from "./types.js";
 import {LogClient} from "./LogClient.js";
-import {_logger_logException} from "./utils.js";
+import {_logger_logException, _logger_logObject} from "./utils.js";
 
 /**
  * Log client that outputs to console with special handling for different value types.
@@ -69,7 +69,7 @@ class LogClient_Function_class
 					continue;
 
 				case "object":
-					this.writeToConsole('log', `${prefix}${JSON.stringify(logParam)}`);
+					this.writeToConsole('log', `${prefix}${_logger_logObject(logParam)}`);
 					continue;
 			}
 		}
