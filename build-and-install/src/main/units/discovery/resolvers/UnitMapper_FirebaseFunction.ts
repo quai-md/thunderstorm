@@ -67,12 +67,22 @@ const functionResourceConfigValidator = {
 };
 
 // Validator for FunctionConfig
+const revisionFragmentValidator = (input?: object) => {
+	if (input === undefined)
+		return;
+
+	if (!input || typeof input !== 'object' || Array.isArray(input))
+		return 'Cloud Run revision fragment must be an object';
+};
+
 const functionConfigValidator = {
 	name: tsValidateAnyString,
 	trigger: tsValidateValue(['http', 'schedule', 'eventarc']),
 	schedule: tsValidateOptionalAnyString,
 	serviceAccountName: tsValidateOptionalAnyString,
 	resources: tsValidateOptionalObject(functionResourceConfigValidator),
+	serviceFile: tsValidateOptionalAnyString,
+	template: revisionFragmentValidator,
 };
 
 // Validator for functions array: accepts either string[] or FunctionConfig[]
@@ -100,6 +110,8 @@ const envFunctionOverrideValidator = {
 	schedule: tsValidateOptionalAnyString,
 	serviceAccountName: tsValidateOptionalAnyString,
 	resources: tsValidateOptionalObject(envFunctionResourceValidator),
+	serviceFile: tsValidateOptionalAnyString,
+	template: revisionFragmentValidator,
 };
 
 const envFunctionsValidator = tsValidate_OptionalArray(
