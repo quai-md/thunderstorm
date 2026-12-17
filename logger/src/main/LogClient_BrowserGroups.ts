@@ -48,6 +48,10 @@ class LogClient_BrowserGroups_Class
 		return `%c${_logger_getPrefix(level)}%c${date}%c${tag}`;
 	}
 
+	public override writesToConsole(): boolean {
+		return true;
+	}
+
 	/**
 	 * Outputs log messages with browser console grouping and styling.
 	 *
@@ -79,7 +83,8 @@ class LogClient_BrowserGroups_Class
 	}
 
 	private logSingle = (logLevel: LogLevel, bold: boolean, toLog: string) => {
-		console.log(
+		this.writeToConsole(
+			'log',
 			toLog,
 			this.getLogLevelStyling(logLevel, bold),
 			this.getTimestampStyling(bold, logLevel),
@@ -96,7 +101,7 @@ class LogClient_BrowserGroups_Class
 			this.getTimestampStyling(bold, logLevel),
 			this.getTagStyling(logLevel, bold)
 		);
-		toLog.forEach(logParam => console.log(logParam));
+		toLog.forEach(logParam => this.writeToConsole('log', logParam));
 		console.groupEnd();
 	};
 
