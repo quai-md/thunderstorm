@@ -21,6 +21,8 @@ import {deployLogFilter, ensureArtifactRegistryRepository, resolveCloudRunRegion
 import {cloudSchedulerCron, invokerIamDisabled} from './cloud-scheduler.js';
 import {mongoEmuContainerBaseName, mongoEmuContainerName, mongoReplicaSetEnsureEval} from './mongo-emulator.js';
 import {vendoredFileSpecifier} from './vendored-file-specifier.js';
+import {parse as parseYaml, stringify as stringifyYaml} from 'yaml';
+import {applyRevisionFragments, asRevisionFragment, assertUnitRelativePath, FunctionRevisionFragment} from './cloud-run-revision.js';
 
 /** Exit code BaseStorm uses when RTDB config changes and the node server must restart. */
 const StormConfigChangeExitCode = 2;
@@ -46,12 +48,16 @@ export type FunctionResourceConfig = {
 	maxInstances?: number; // Maximum number of instances (default: 100)
 };
 
+export type {FunctionRevisionFragment} from './cloud-run-revision.js';
+
 export type FunctionConfig = {
 	name: string;          // Function name (must match exported function name)
 	trigger: FunctionTriggerType; // Trigger type: 'http', 'schedule', or 'eventarc'
 	schedule?: string;    // Schedule expression (required for 'schedule' trigger, e.g., 'every 24 hours', '0 2 * * *')
 	serviceAccountName?: string; // Optional: Service account email (if omitted, uses default Cloud Run service account)
 	resources?: FunctionResourceConfig; // Per-function resource configuration
+	serviceFile?: string; // Path, relative to the unit, of a revision fragment YAML
+	template?: FunctionRevisionFragment;
 };
 
 export type MongoEmulatorConfig = {
@@ -747,6 +753,31 @@ export class Unit_FirebaseFunctionsApp<C extends Unit_FirebaseFunctionsApp_Confi
 		this.logInfo(`Functions deployed: `, this.functions);
 	}
 
+	private async applyRevisionFragment(serviceYamlFile: string, functionConfig: FunctionConfig, imageReference: string, envVars: Record<string, string>) {
+		const fileFragment = await this.readRevisionFile(functionConfig.serviceFile);
+		if (!fileFragment && !functionConfig.template)
+			return;
+
+		const service = parseYaml(await FileSystemUtils.file.read(serviceYamlFile)) as {spec?: {template?: FunctionRevisionFragment}};
+		if (!service?.spec?.template)
+			throw new ImplementationMissingException(`Generated service YAML has no spec.template: ${serviceYamlFile}`);
+
+		service.spec.template = applyRevisionFragments(service.spec.template, fileFragment, functionConfig.template, imageReference, envVars);
+		await FileSystemUtils.file.write(serviceYamlFile, stringifyYaml(service));
+	}
+
+	private async readRevisionFile(serviceFile: string | undefined): Promise<FunctionRevisionFragment | undefined> {
+		if (!serviceFile)
+			return;
+
+		assertUnitRelativePath(serviceFile);
+		const path = resolve(this.config.fullPath, serviceFile);
+		if (!existsSync(path))
+			throw new ImplementationMissingException(`serviceFile not found: ${serviceFile}`);
+
+		return asRevisionFragment(parseYaml(await FileSystemUtils.file.read(path)), serviceFile);
+	}
+
 	private async deployOneFunction(functionConfig: FunctionConfig, imageReference: string, region: string, runtimeProjectId: string) {
 		const functionName = functionConfig.name;
 		const trigger = functionConfig.trigger;
@@ -822,6 +853,7 @@ export class Unit_FirebaseFunctionsApp<C extends Unit_FirebaseFunctionsApp_Confi
 
 		const serviceYamlFile = resolve(deployDir, 'service.yaml');
 		await FileSystemUtils.file.template.copy(FunctionBuildTemplateFiles.serviceYaml, serviceYamlFile, serviceYamlParams);
+		await this.applyRevisionFragment(serviceYamlFile, functionConfig, imageReference, envVars);
 		this.logInfo(`Created service YAML at ${serviceYamlFile}`);
 
 		const gcloudDeployCommand = `gcloud run services replace service.yaml --region=${region} --project=${runtimeProjectId}`;
@@ -919,6 +951,7 @@ export class Unit_FirebaseFunctionsApp<C extends Unit_FirebaseFunctionsApp_Confi
 
 		const serviceYamlFile = resolve(deployDir, 'service.yaml');
 		await FileSystemUtils.file.template.copy(FunctionBuildTemplateFiles.serviceNodeYaml, serviceYamlFile, serviceYamlParams);
+		await this.applyRevisionFragment(serviceYamlFile, functionConfig, imageReference, envVars);
 		this.logInfo(`Created service YAML at ${serviceYamlFile}`);
 
 		const gcloudDeployCommand = `gcloud run services replace service.yaml --region=${region} --project=${runtimeProjectId}`;

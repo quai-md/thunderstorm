@@ -37,7 +37,8 @@
     "chokidar": "^3.6.0",
     "@nu-art/cli-params": "?",
     "@nu-art/ts-common": "?",
-    "@nu-art/commando": "?"
+    "@nu-art/commando": "?",
+    "yaml": "^2.6.0"
   },
   "devDependencies": {
     "@nu-art/testalot": "?"
