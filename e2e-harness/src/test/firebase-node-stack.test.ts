@@ -75,15 +75,53 @@ describe('patchQuaiEmulatorData', () => {
 		expect(data._frontend.km.ModuleFE_FirebaseListener.emulatorConfig).to.deep.equal({hostname: '127.0.0.1', port: 8224});
 	});
 
+	it('patches _config.app when that is the overlay Storm loads', () => {
+		const data = {
+			_config: {
+				default: {
+					HttpServer: {
+						cors: {headers: ['x-session-id']},
+					},
+				},
+				app: {
+					HttpServer: {
+						cors: {origins: ['https://localhost:8221']},
+					},
+				},
+			},
+			_frontend: {
+				km: {
+					ModuleFE_XHR: {origin: 'https://localhost:8222'},
+					ModuleFE_FirebaseListener: {
+						firebaseConfig: {databaseURL: 'https://quai-md-km-local.firebaseio.com'},
+						emulatorConfig: {hostname: 'localhost', port: 1},
+					},
+				},
+			},
+		};
+
+		patchQuaiEmulatorData(data, {
+			...config,
+			nodePort: 8322,
+			frontendPort: 8321,
+			frontendOrigin: 'https://localhost:8321',
+			backendOrigin: 'https://localhost:8322',
+		}, 8324);
+
+		const appHttp: {port?: number; cors: {origins: string[]}} = data._config.app.HttpServer;
+		const defaultHttp: {cors: {headers: string[]; origins?: string[]}} = data._config.default.HttpServer;
+		expect(appHttp.port).to.equal(8322);
+		expect(appHttp.cors.origins).to.include('https://localhost:8321');
+		expect(defaultHttp.cors.origins).to.include('https://localhost:8321');
+		expect(data._frontend.km.ModuleFE_XHR.origin).to.equal('https://localhost:8322');
+	});
+
 	it('creates the local config layer when the export does not have one', () => {
-		const exportData: {
-			_config: {default: object; local?: {HttpServer?: {port?: number}}};
-			_frontend: {advisor: object};
-		} = {
-			_config: {default: {}},
+		const exportData = {
+			_config: {default: {}, local: undefined as {HttpServer?: {port?: number}} | undefined},
 			_frontend: {advisor: {}},
 		};
-		patchQuaiEmulatorData(exportData, {...config, frontendKey: 'advisor', nodePort: 8402, frontendPort: 8401, frontendOrigin: 'https://localhost:8401', backendOrigin: 'https://localhost:8402'}, 8404);
+		patchQuaiEmulatorData(exportData as never, {...config, frontendKey: 'advisor', nodePort: 8402, frontendPort: 8401, frontendOrigin: 'https://localhost:8401', backendOrigin: 'https://localhost:8402'}, 8404);
 		expect(exportData._config.local?.HttpServer?.port).to.equal(8402);
 	});
 });

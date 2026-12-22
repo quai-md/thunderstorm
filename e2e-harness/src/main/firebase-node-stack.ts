@@ -119,17 +119,20 @@ export async function startQuaiNodeStack(config: QuaiNodeStackConfig): Promise<E
 
 export function patchQuaiEmulatorData(data: JsonObject, config: QuaiNodeStackConfig, databasePort: number): void {
 	const rootConfig = asObject(data._config, '_config');
-	const local = asObject(rootConfig.local ??= {}, '_config.local');
-	const httpServer = asObject(local.HttpServer ??= {}, '_config.local.HttpServer');
+	for (const [name, layer] of Object.entries(rootConfig)) {
+		if (!isObject(layer) || !isObject(layer.HttpServer))
+			continue;
+		addCorsOrigins(layer.HttpServer, config, `_config.${name}.HttpServer`);
+	}
+
+	const overlay = isObject(rootConfig.app)
+		? asObject(rootConfig.app, '_config.app')
+		: asObject(rootConfig.local ??= {}, '_config.local');
+	const overlayName = isObject(rootConfig.app) ? 'app' : 'local';
+	const httpServer = asObject(overlay.HttpServer ??= {}, `_config.${overlayName}.HttpServer`);
 	httpServer.port = config.nodePort;
 	httpServer.ssl = {key: config.sslKey, cert: config.sslCert};
-
-	const cors = asObject(httpServer.cors ??= {}, '_config.local.HttpServer.cors');
-	const origins = stringArray(cors.origins ??= [], '_config.local.HttpServer.cors.origins');
-	for (const origin of [config.frontendOrigin, config.backendOrigin, `https://127.0.0.1:${config.frontendPort}`, `https://127.0.0.1:${config.nodePort}`]) {
-		if (!origins.includes(origin))
-			origins.push(origin);
-	}
+	addCorsOrigins(httpServer, config, `_config.${overlayName}.HttpServer`);
 
 	const frontend = asObject(data._frontend, '_frontend');
 	const frontendLayer = asObject(frontend[config.frontendKey], `_frontend.${config.frontendKey}`);
@@ -515,6 +518,15 @@ function optionalNumber(value: unknown): number | undefined {
 	if (typeof value !== 'number')
 		return undefined;
 	return value;
+}
+
+function addCorsOrigins(httpServer: JsonObject, config: QuaiNodeStackConfig, path: string): void {
+	const cors = asObject(httpServer.cors ??= {}, `${path}.cors`);
+	const origins = stringArray(cors.origins ??= [], `${path}.cors.origins`);
+	for (const origin of [config.frontendOrigin, config.backendOrigin, `https://127.0.0.1:${config.frontendPort}`, `https://127.0.0.1:${config.nodePort}`]) {
+		if (!origins.includes(origin))
+			origins.push(origin);
+	}
 }
 
 function isObject(value: unknown): value is JsonObject {
