@@ -1,32 +1,22 @@
 #dialog__sync-env-from-prod {
 	width: 640px;
+	height: fit-content;
 	max-height: 80vh;
-	background: white;
-	border: 2px solid black;
 
-	.dialog__sync-env-from-prod__header {
-		width: 100%;
-		height: 40px;
-		justify-content: space-between;
-		padding: 0 20px;
-
-		.dialog__sync-env-from-prod__header__title {
-			font-size: 20px;
-		}
+	.ts-dialog__main {
+		min-height: 0;
+		overflow-y: auto;
 	}
 
 	.dialog__sync-env-from-prod__loading,
 	.dialog__sync-env-from-prod__error {
 		width: 100%;
-		padding: 16px 20px;
+		padding: 16px;
 	}
 
 	.dialog__sync-env-from-prod__list {
 		width: 100%;
-		height: 0;
-		flex-grow: 1;
-		overflow-y: overlay;
-		padding: 8px 20px;
+		padding: 8px 16px;
 		gap: 8px;
 	}
 
@@ -51,11 +41,5 @@
 				color: red;
 			}
 		}
-	}
-
-	.dialog__sync-env-from-prod__footer {
-		width: 100%;
-		justify-content: flex-end;
-		padding: 12px 20px;
 	}
 }
