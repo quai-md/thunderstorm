@@ -302,7 +302,7 @@ class ModuleBE_SyncEnv_Class
 			if (!module)
 				throw new BadImplementationException(`No DB module for syncable collection '${dbKey}'.`);
 
-			const items = await module.query.custom({where: {__updated: {$gt: watermark}}});
+			const items = await module.query.unManipulatedQuery({where: {__updated: {$gt: watermark}}});
 			leftover[dbKey] = new Set(items.map(item => item._id));
 
 			const tombstones = await ModuleBE_SyncManager.queryDeleted(dbKey, {where: {__updated: {$gt: watermark}}});
